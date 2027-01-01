@@ -678,17 +678,23 @@ def zoho_api_base():
 
 
 def zoho_headers():
-    required = ("ZOHO_REFRESH_TOKEN", "ZOHO_CLIENT_ID", "ZOHO_CLIENT_SECRET")
-    missing = [key for key in required if not os.environ.get(key)]
+    import hashlib
+
+    names = ("ZOHO_CLIENT_ID", "ZOHO_CLIENT_SECRET", "ZOHO_REFRESH_TOKEN")
+    values = {n: os.environ.get(n, "").strip().strip("\"'").strip() for n in names}
+    missing = [n for n, v in values.items() if not v]
     if missing:
         raise RuntimeError("Variables Zoho manquantes : " + ", ".join(missing))
+
+    for n, v in values.items():
+        logging.info("%s : %d car. %s", n, len(v), hashlib.sha256(v.encode()).hexdigest()[:8])
 
     response = SESSION.post(
         f"https://accounts.zoho.{ZOHO_DC}/oauth/v2/token",
         data={
-            "refresh_token": os.environ["ZOHO_REFRESH_TOKEN"],
-            "client_id": os.environ["ZOHO_CLIENT_ID"],
-            "client_secret": os.environ["ZOHO_CLIENT_SECRET"],
+            "refresh_token": values["ZOHO_REFRESH_TOKEN"],
+            "client_id": values["ZOHO_CLIENT_ID"],
+            "client_secret": values["ZOHO_CLIENT_SECRET"],
             "grant_type": "refresh_token",
         },
         timeout=REQUEST_TIMEOUT,
@@ -698,6 +704,8 @@ def zoho_headers():
     if not token:
         raise RuntimeError(f"Zoho n'a pas renvoyé d'access_token : {response.text[:300]}")
     return {"Authorization": f"Zoho-oauthtoken {token}"}
+
+
 
 
 def build_zoho_lead(company):
